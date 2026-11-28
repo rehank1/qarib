@@ -33,7 +33,7 @@ input:focus,select:focus{outline:2px solid var(--gold);outline-offset:0}
 .field label,.field .lbl{font-size:13px;font-weight:400;text-transform:uppercase;letter-spacing:.02em}
 /* segmented control */
 .seg{background:var(--surface-2);border-radius:9px;padding:2px}
-.seg button{border-radius:7px;min-block-size:32px;font-size:13px;font-weight:600;color:var(--text)}
+.seg button{border-radius:7px;min-block-size:40px;font-size:13px;font-weight:600;color:var(--text)}
 .seg button[aria-pressed="true"]{background:var(--surface-3);box-shadow:0 3px 8px rgba(0,0,0,.12),0 3px 1px rgba(0,0,0,.04)}
 /* pills → small rounded tags */
 .pill{border:0;border-radius:6px;padding:2px 8px;font-size:12px;background:var(--surface-2)}
@@ -54,3 +54,7 @@ input:focus,select:focus{outline:2px solid var(--gold);outline-offset:0}
 .salawat::backdrop{background:rgba(0,0,0,.4);backdrop-filter:none}
 .banner{background:var(--surface);border:0;border-radius:12px}
 .tile{background:var(--surface-2);border-radius:10px}
+/* tap targets: inline links get a full 44px touch height; icons never swallow a tap */
+a.link{display:inline-flex;align-items:center;min-block-size:var(--tap)}
+.attrib a{display:inline-block;padding-block:13px}
+.ico{pointer-events:none}
