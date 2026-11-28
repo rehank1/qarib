@@ -2,7 +2,7 @@
 // Third-party requests (OpenStreetMap, Supabase) are never cached here: the app keeps its own validated copy.
 const VERSION = 'qarib-v1.3.0'; // bump on every release so phones drop the old cached files
 const SHELL = [
-  './', './index.html', './manifest.webmanifest', './styles/tokens.css', './styles/app.css', './icons/icon.svg', './icons/icon-192.png',
+  './', './index.html', './manifest.webmanifest', './styles/tokens.css', './styles/app.css', './styles/ios.css', './icons/icon.svg', './icons/icon-192.png',
   './src/app.js', './src/config.js',
   './src/core/dom.js', './src/core/store.js', './src/core/validate.js', './src/core/net.js', './src/core/geo.js', './src/core/format.js',
   './src/data/backend.js', './src/data/supabase.js', './src/data/demo.js',

@@ -213,7 +213,7 @@ document.addEventListener('visibilitychange', () => { // back in the foreground:
 const themeBtn = document.getElementById('theme-btn');
 function applyTheme(t) {
   document.documentElement.dataset.theme = t;
-  document.querySelector('meta[name="theme-color"]').setAttribute('content', t === 'light' ? '#f7f2e8' : '#091215');
+  document.querySelector('meta[name="theme-color"]').setAttribute('content', t === 'light' ? '#f2f2f7' : '#000000');
   themeBtn.setAttribute('aria-label', t === 'light' ? 'Switch to dark theme' : 'Switch to light theme');
   themeBtn.querySelector('use').setAttribute('href', t === 'light' ? '#i-moon' : '#i-sun');
 }
