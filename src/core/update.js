@@ -42,17 +42,31 @@ export function showUpdate(rel, store) {
   bar.hidden = false;
   if (store.get('updateSeen') === rel.version) return;
   const open = () => {
+    const U = globalThis.Capacitor?.Plugins?.AppUpdater; // 1.4.0+: download and install inside the app
     const later = h('button', { class: 'btn', type: 'button' }, 'Later');
-    const get = h('a', { class: 'btn primary', href: rel.url, target: '_blank', rel: 'noopener noreferrer' }, 'Download the update');
+    const get = U ? h('button', { class: 'btn primary', type: 'button' }, 'Update now')
+      : h('a', { class: 'btn primary', href: rel.url, target: '_blank', rel: 'noopener noreferrer' }, 'Download the update');
+    const note = h('p', { class: 'muted small', 'aria-live': 'polite', text: U ? 'Downloads in the background and installs. Your settings are kept.' : 'Download it, open the file and tap Install. Your settings are kept.' });
     const dlg = h('dialog', { class: 'salawat update-dlg', 'aria-labelledby': 'upd-h' },
       h('p', { class: 'salawat-eyebrow', id: 'upd-h', text: 'Update available' }),
       h('p', { class: 'upd-v', text: `Qarīb ${rel.version}` }),
       rel.message ? h('p', { text: rel.message }) : null,
-      h('p', { class: 'muted small', text: 'Download it, open the file and tap Install. Your settings are kept.' }),
+      note,
       h('div', { class: 'row upd-actions' }, later, get));
     const close = () => { store.set('updateSeen', rel.version); dlg.close(); dlg.remove(); };
     later.addEventListener('click', close);
-    get.addEventListener('click', () => setTimeout(close, 300));
+    if (!U) get.addEventListener('click', () => setTimeout(close, 300));
+    else get.addEventListener('click', async () => {
+      get.disabled = true; later.disabled = true;
+      const sub = await U.addListener('progress', (e) => { note.textContent = e.percent >= 0 ? `Downloading… ${e.percent}%` : 'Downloading…'; });
+      try {
+        const r = await U.install({ version: rel.version });
+        note.textContent = r.status === 'needs-permission'
+          ? 'Allow "Install unknown apps" for Qarīb, come back and tap Update now again.'
+          : 'Installing… Qarīb will close for a moment; tap the "Qarīb is updated" notification to open it.';
+      } catch (ex) { note.textContent = `The update could not finish (${ex.message}). Check your connection and try again.`; }
+      finally { sub.remove(); get.disabled = false; later.disabled = false; }
+    });
     dlg.addEventListener('cancel', (e) => { e.preventDefault(); close(); });
     document.body.append(dlg);
     dlg.showModal();

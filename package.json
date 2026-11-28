@@ -1,6 +1,6 @@
 {
   "name": "qarib",
-  "version": "1.3.0",
+  "version": "1.4.0",
   "private": true,
   "description": "Qarīb: nearest masjids, jamaat times and prayer times. PWA + iOS/Android via Capacitor.",
   "type": "module",
@@ -27,7 +27,7 @@
     "@capgo/capacitor-updater": "7.51.21"
   },
   "qarib": {
-    "minNative": "1.3.0",
+    "minNative": "1.4.0",
     "minNativeNote": "Raise when the Android shell changes (new plugin or permission): older APKs then get the APK notice instead of a silent update."
   }
 }
