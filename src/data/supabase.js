@@ -14,7 +14,6 @@ const friendly = (e) => {
 
 export function supabaseBackend({ url, anonKey, store }) {
   const base = url.replace(/\/+$/, '');
-  const placesCache = new Map();
   if (!/^https:\/\/[a-z0-9]+\.supabase\.co$/.test(base)) throw new Error('supabaseUrl must be https://<project>.supabase.co');
   const s0 = store.get('session');
   let session = s0 && typeof s0.access_token === 'string' && typeof s0.refresh_token === 'string' && typeof s0.user?.email === 'string' ? s0 : null;
@@ -58,14 +57,7 @@ export function supabaseBackend({ url, anonKey, store }) {
     user: () => session?.user || null,
 
     /** Nearest masjids from the India directory in the database (filled from OpenStreetMap by a scheduled job). */
-    // Google Places first (through our server function, which holds the key and a free-tier daily cap); the database
-    // directory (OpenStreetMap) when Google is capped, off or finds nothing. One Google call per area per app session.
     async masjids({ lat, lng }) {
-      const k = `${lat.toFixed(2)},${lng.toFixed(2)}`;
-      if (!placesCache.has(k)) placesCache.set(k, fetchJSON(`${base}/functions/v1/places-nearby`, { method: 'POST', timeout: 8000, headers: { apikey: anonKey, authorization: `Bearer ${anonKey}`, 'content-type': 'application/json' }, body: JSON.stringify({ lat, lng }) }).catch(() => null));
-      const g = await placesCache.get(k);
-      if (Array.isArray(g) && g.length) return g.filter((r) => isOsmId(r.osm_id)).map((r) => ({ id: r.osm_id, name: r.name, nameAr: '', address: r.address || '', lat: r.lat, lng: r.lng, source: 'google' }));
-      if (g === null) placesCache.delete(k); // a failed call may be retried later
       const rows = await rpc('nearest_masjids', { p_lat: lat, p_lng: lng, p_limit: 25 });
       return (Array.isArray(rows) ? rows : []).map((r) => ({ id: r.osm_id, name: r.name, nameAr: r.name_ar || '', address: r.address || '', lat: r.lat, lng: r.lng }));
     },
