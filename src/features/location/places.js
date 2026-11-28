@@ -3,6 +3,7 @@
 import { fetchJSON } from '../../core/net.js';
 import { cleanText } from '../../core/validate.js';
 import { coarse } from '../../core/geo.js';
+import { googleReverse } from '../../data/google.js';
 
 const PHOTON = 'https://photon.komoot.io';
 const INDIA_BBOX = '68,6,97.5,37.5';
@@ -48,7 +49,8 @@ export async function placeName({ lat, lng }, { fetcher = fetchJSON } = {}) {
 }
 
 /** The address at a pin, to prefill the "Add a masjid" form: { street, area, city, state, postcode }. Fields may be ''. */
-export async function addressAt({ lat, lng }, { fetcher = fetchJSON } = {}) {
+export async function addressAt({ lat, lng }, { fetcher = fetchJSON, google = googleReverse } = {}) {
+  try { const g = await google({ lat, lng }); if (g && (g.area || g.city || g.street)) return { street: g.street || '', area: g.area || '', city: g.city || '', state: g.state || '', postcode: g.postcode || '' }; } catch { /* OpenStreetMap below */ }
   const u = new URL(`${PHOTON}/reverse`);
   u.search = new URLSearchParams({ lat: String(lat), lon: String(lng), lang: 'en', limit: '1' });
   const p = (await fetcher(u.href, { timeout: 8000 }))?.features?.[0]?.properties || {};

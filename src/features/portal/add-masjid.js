@@ -5,6 +5,7 @@ import { cleanText } from '../../core/validate.js';
 import { currentPosition } from '../../core/geo.js';
 import { areaSearch } from '../location/view.js';
 import { addressAt } from '../location/places.js';
+import { googleTiles } from '../../data/google.js';
 import { coordsFromMapsLink, isShortMapsLink, resolveShortLink, googleMapsAt } from './gmaps-link.js';
 
 /** Photon says "National Capital Territory of Delhi"; the form's list says "Delhi". */
@@ -52,6 +53,7 @@ export function addMasjidForm(ctx) {
   const state = h('select', { id: 'am-state' }, h('option', { value: '' }, 'Choose…'), ...STATES.map((s) => h('option', { value: s }, s)));
   const stateF = h('div', { class: 'field' }, h('label', { for: 'am-state', text: 'State' }), state);
   const coords = h('p', { class: 'muted small num', text: Number.isFinite(f.lat) ? '' : 'Tap the map to place the pin on the masjid.' });
+  const credit = h('p', { class: 'attrib' });
   const mapBox = h('div', { class: 'map', role: 'application', 'aria-label': 'Map: tap or drag the pin onto the masjid' });
 
   let map = null, marker = null, lookup = 0, addrTimer = 0, touched = false; // touched: the user moved the pin, so a late GPS fix must not move it back
@@ -108,7 +110,12 @@ export function addMasjidForm(ctx) {
     try {
       const L = await loadLeaflet();
       map = L.map(mapBox, { zoomControl: false, attributionControl: false }).setView([start.lat, start.lng], ctx.state.loc ? 17 : 5);
-      L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19 }).addTo(map);
+      // Google Maps tiles through our server (key stays there); OpenStreetMap if Google is off or capped
+      const osm = () => L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19 });
+      let layer = googleTiles ? L.tileLayer(googleTiles, { maxZoom: 20 }) : osm(), fails = 0;
+      credit.textContent = googleTiles ? 'Map data © Google' : 'Map © OpenStreetMap contributors';
+      layer.on('tileerror', () => { if (++fails === 3 && googleTiles) { map.removeLayer(layer); layer = osm().addTo(map); credit.textContent = 'Map © OpenStreetMap contributors'; } });
+      layer.addTo(map);
       const pinEl = h('div', { class: 'map-pin', 'aria-hidden': 'true' });
       marker = L.marker([start.lat, start.lng], { draggable: true, keyboard: true, title: 'Masjid location', icon: L.divIcon({ html: pinEl, className: 'map-pin-wrap', iconSize: [28, 40], iconAnchor: [14, 40] }) }).addTo(map);
       marker.on('dragend', () => { const p = marker.getLatLng(); placePin(p.lat, p.lng); });
@@ -136,7 +143,7 @@ export function addMasjidForm(ctx) {
   const form = h('form', { class: 'card add-masjid', novalidate: true, 'aria-labelledby': 'am-h' },
     h('h2', { id: 'am-h', text: 'Add a masjid' }),
     h('p', { class: 'muted small', text: 'For a masjid that is missing from the list. The app owner checks it; once approved it appears for everyone and you can publish its jamaat times.' }),
-    nameF, finder, mapBox, h('p', { class: 'attrib' }, 'Map © OpenStreetMap contributors'), coords, here, gmapsBox,
+    nameF, finder, mapBox, credit, coords, here, gmapsBox,
     streetF, areaF, cityF, h('div', { class: 'two' }, stateF, pinF), err, send,
     h('button', { class: 'link', type: 'button', text: 'Cancel', onclick: () => ctx.setPortal({ adding: false }) }));
   form.addEventListener('submit', async (e) => {

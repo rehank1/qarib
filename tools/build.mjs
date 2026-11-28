@@ -15,7 +15,7 @@ const host = /^https:\/\/[a-z0-9]+\.supabase\.co$/.test(CONFIG.supabaseUrl) ? CO
 for (const f of ['www/index.html', 'www/_headers']) {
   let s = await readFile(f, 'utf8');
   if (!s.includes(' https://*.supabase.co')) throw new Error(`${f}: CSP placeholder https://*.supabase.co not found`);
-  s = s.replace(' https://*.supabase.co', host ? ` ${host}` : '');
+  s = s.split(' https://*.supabase.co').join(host ? ` ${host}` : ''); // every directive (connect-src, img-src)
   if (!CONFIG.updateRepo) s = s.replace(' https://api.github.com', '');
   await writeFile(f, s);
 }
