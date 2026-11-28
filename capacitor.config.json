@@ -21,6 +21,10 @@
       "appReadyTimeout": 10000,
       "autoDeleteFailed": true,
       "autoDeletePrevious": true
+    },
+    "LocalNotifications": {
+      "smallIcon": "ic_stat_qarib",
+      "iconColor": "#E8C16A"
     }
   }
 }

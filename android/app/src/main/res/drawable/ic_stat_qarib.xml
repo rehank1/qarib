@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Status-bar icon: the Kawkab mark (mihrab arch with a star), white on transparent as Android requires -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="24dp" android:height="24dp" android:viewportWidth="24" android:viewportHeight="24">
+    <path android:fillColor="#FFFFFFFF" android:pathData="M5,21V10.5C5,6.8 9.6,4.9 12,2C14.4,4.9 19,6.8 19,10.5V21H17V10.7C17,8.2 13.8,6.6 12,4.8C10.2,6.6 7,8.2 7,10.7V21Z"/>
+    <path android:fillColor="#FFFFFFFF" android:pathData="M4,20.5H20V22H4Z"/>
+    <path android:fillColor="#FFFFFFFF" android:pathData="M12,10L12.9,12.6L15.5,13.5L12.9,14.4L12,17L11.1,14.4L8.5,13.5L11.1,12.6Z"/>
+</vector>

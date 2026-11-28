@@ -278,3 +278,14 @@ test('Google places: ids accepted, directions open the exact place, source survi
   const [m] = nearestFrom([{ id: 'g/ChIJN1t_tDeuEmsRUsoyG83frY4', name: 'Masjid', lat: 18.5, lng: 73.8, source: 'google' }], { lat: 18.5, lng: 73.81 });
   assert.equal(m.source, 'google');
 });
+
+test('prayer notifications: one per prayer, right name and time, in order, unique ids, only in the future', async () => {
+  const { planReminders } = await import('../src/features/prayer/notify.js');
+  const now = new Date(2026, 10, 29, 13, 0); // after Dhuhr in Pune
+  const r = planReminders({ lat: 18.52, lng: 73.86 }, { method: 'india', asr: 'hanafi' }, now, 2);
+  assert.deepEqual(r.slice(0, 4).map((x) => x.prayer), ['asr', 'maghrib', 'isha', 'fajr']);
+  assert.ok(r.every((x) => x.at > now), 'nothing in the past');
+  assert.ok(r.every((x, i) => !i || x.at > r[i - 1].at), 'in time order');
+  assert.equal(new Set(r.map((x) => x.id)).size, r.length, 'unique ids');
+  assert.equal(r.length, 10);
+});

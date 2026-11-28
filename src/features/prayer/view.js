@@ -62,6 +62,7 @@ function settingsCard(ctx) {
     select('set-asr', 'Asr time', st.asr, Object.entries(ASR).map(([k, a]) => [k, a.name]), 'asr'),
     hijriSelect(ctx),
     select('set-clock', 'Clock', st.clock || '12', [['12', '12-hour'], ['24', '24-hour']], 'clock'),
+    globalThis.Capacitor ? remindersToggle(ctx) : null, // notifications exist only in the Android app
     salawatToggle(ctx),
     usageToggle(ctx),
     clear,
@@ -74,6 +75,13 @@ function hijriSelect(ctx) {
   sel.addEventListener('change', () => ctx.updateSettings({ hijriAdjust: Number(sel.value) }));
   return h('div', { class: 'field' }, h('label', { for: 'set-hijri', text: 'Hijri date' }), sel,
     h('span', { class: 'muted small', text: 'Match the date your local Hilal committee announces.' }));
+}
+
+function remindersToggle(ctx) {
+  const on = ctx.state.settings.reminders;
+  const sel = h('select', { id: 'set-reminders' }, h('option', { value: 'on', selected: on }, 'Notify me at each prayer time'), h('option', { value: 'off', selected: !on }, 'Off'));
+  sel.addEventListener('change', () => ctx.updateSettings({ reminders: sel.value === 'on' }));
+  return h('div', { class: 'field' }, h('label', { for: 'set-reminders', text: 'Prayer notifications' }), sel);
 }
 
 function salawatToggle(ctx) {

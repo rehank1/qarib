@@ -11,6 +11,8 @@ import { createMetrics } from './core/metrics.js';
 import { checkForUpdate, showUpdate } from './core/update.js';
 import { liveUpdate } from './core/live-update.js';
 import { showSalawat } from './features/prayer/salawat.js';
+import { initReminders, syncReminders } from './features/prayer/notify.js';
+import { currentPosition } from './core/geo.js';
 import { prayerView } from './features/prayer/view.js';
 import { masjidsView } from './features/masjids/view.js';
 import { portalView } from './features/portal/view.js';
@@ -31,6 +33,7 @@ const settings = { // only known keys with known values; anything else falls bac
   hijriAdjust: [-1, 0, 1].includes(saved?.hijriAdjust) ? saved.hijriAdjust : -1, // India usually runs a day behind Umm al-Qura
   metrics: saved?.metrics !== false, // anonymous usage counts: on unless the user turned them off
   salawat: saved?.salawat !== false, // the salawat reminder when the app opens
+  reminders: saved?.reminders !== false, // a notification when each prayer time begins (Android app)
 };
 
 function savedMasjids() {
@@ -63,6 +66,7 @@ const ctx = {
     state.prevLoc = null;
     store.set('loc', state.loc); // kept until the user changes or clears it
     render();
+    syncReminders(state).catch(() => {}); // prayer times moved with the place
   },
   renameLocation(label) { if (state.loc) { state.loc.label = cleanText(label, 60); store.set('loc', state.loc); render(); } },
   changeLocation() { state.prevLoc = state.loc; state.loc = null; render(); },
@@ -73,6 +77,17 @@ const ctx = {
     store.set('settings', state.settings);
     if (patch.metrics === false) metrics.forget();
     render();
+    if (['reminders', 'asr', 'method', 'clock'].some((k) => k in patch)) syncReminders(state, { ask: patch.reminders === true }).catch(() => {});
+  },
+
+  /** From a prayer notification: a fresh GPS fix, then the nearest masjids with their jamaat times. */
+  async findNearest() {
+    location.hash = '#masjids';
+    try {
+      const p = await currentPosition();
+      if (!state.loc || distanceKm(state.loc, p) > 0.3) ctx.setLocation({ ...p, label: 'Current location', source: 'gps' });
+    } catch { /* no GPS: the saved place is used */ }
+    ctx.ensureMasjids(true);
   },
 
   clearData(btn) { // two taps, no browser dialog (works the same inside the native app)
@@ -243,6 +258,7 @@ showSalawat(ctx);
 
 // A newer version announced from the backend (or on GitHub) → an in-app update notice (Android app; the website updates itself)
 if (window.Capacitor) (async () => {
+  initReminders(() => ctx.findNearest()).then(() => syncReminders(state, { ask: true })).catch(() => {}); // asks once for permission
   const live = await liveUpdate(store); // silent: downloads the new version in the background, applies on next open
   if (live?.ready) return toast(`Qarīb ${live.ready} is ready. It applies the next time you open the app.`);
   const rel = await checkForUpdate(store, backend); // only for updates that need a new APK
