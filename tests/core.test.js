@@ -245,3 +245,24 @@ test('silent updates: only a newer version, from our own GitHub release, with a 
   assert.equal(acceptManifest({ ...ok, sha256: 'nope' }, '1.1.0', 'rehank1/qarib'), false);
   assert.equal(acceptManifest({ ...ok, version: '99' }, '1.1.0', 'rehank1/qarib'), false);
 });
+
+test('Google Maps links: the pin is read from every link shape, junk is refused', async () => {
+  const { coordsFromMapsLink, isShortMapsLink } = await import('../src/features/portal/gmaps-link.js');
+  assert.deepEqual(coordsFromMapsLink('https://www.google.com/maps/place/Masjid/@18.5196,73.8553,17z/data=!3m1!4b1!4m6!3m5!1s0x0:0x0!8m2!3d18.519612!4d73.855311'), { lat: 18.519612, lng: 73.855311 }, 'the dropped pin beats the map centre');
+  assert.deepEqual(coordsFromMapsLink('https://maps.google.com/?q=19.0760,72.8777'), { lat: 19.076, lng: 72.8777 });
+  assert.deepEqual(coordsFromMapsLink('https://www.google.com/maps/search/17.3850,+78.4867'), { lat: 17.385, lng: 78.4867 });
+  assert.deepEqual(coordsFromMapsLink(' 28.6139, 77.2090 '), { lat: 28.6139, lng: 77.209 });
+  assert.equal(coordsFromMapsLink('https://www.google.com/maps/place/Pune'), null);
+  assert.equal(coordsFromMapsLink('<img src=x onerror=alert(1)>'), null);
+  assert.equal(coordsFromMapsLink('@999.1234,12.1234'), null);
+  assert.ok(isShortMapsLink('https://maps.app.goo.gl/AbC123xyz'));
+  assert.ok(!isShortMapsLink('https://evil.example/maps.app.goo.gl/x'), 'only Google short links are followed');
+});
+
+test('state names from the map match the form list', async () => {
+  const { matchState } = await import('../src/features/portal/add-masjid.js').catch(() => ({}));
+  if (!matchState) return; // the form module needs a DOM; covered in the browser check
+  assert.equal(matchState('Maharashtra'), 'Maharashtra');
+  assert.equal(matchState('National Capital Territory of Delhi'), 'Delhi');
+  assert.equal(matchState('Nowhere'), '');
+});

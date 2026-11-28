@@ -46,3 +46,18 @@ export async function placeName({ lat, lng }, { fetcher = fetchJSON } = {}) {
     return areaName({ suburb: p.district || p.locality, city: p.city || p.county }) || cleanText(p.state || '', 40);
   } catch { return ''; }
 }
+
+/** The address at a pin, to prefill the "Add a masjid" form: { street, area, city, state, postcode }. Fields may be ''. */
+export async function addressAt({ lat, lng }, { fetcher = fetchJSON } = {}) {
+  const u = new URL(`${PHOTON}/reverse`);
+  u.search = new URLSearchParams({ lat: String(lat), lon: String(lng), lang: 'en', limit: '1' });
+  const p = (await fetcher(u.href, { timeout: 8000 }))?.features?.[0]?.properties || {};
+  if (p.countrycode && p.countrycode !== 'IN') return { street: '', area: '', city: '', state: '', postcode: '' };
+  return {
+    street: cleanText([p.housenumber, p.street].filter(Boolean).join(' ') || (p.type === 'house' ? p.name : '') || '', 120),
+    area: cleanText(p.district || p.locality || p.suburb || '', 80),
+    city: cleanText(p.city || p.county || '', 60),
+    state: cleanText(p.state || '', 40),
+    postcode: /^[1-9]\d{5}$/.test(p.postcode || '') ? p.postcode : '',
+  };
+}

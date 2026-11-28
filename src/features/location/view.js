@@ -54,5 +54,11 @@ export function areaSearch({ onPick, near = null, results = h('ul', { class: 're
   });
   const form = h('form', { class: 'search', role: 'search' }, q);
   form.addEventListener('submit', (e) => { e.preventDefault(); if (rows[0]) { results.replaceChildren(); onPick(rows[0]); } });
-  return h('div', { class: 'stack' }, form, results, err);
+  // the list floats over what follows (a map, a form) and scrolls on its own; it closes on Escape or a tap elsewhere
+  results.classList.add('pop');
+  const close = () => { results.replaceChildren(); q.setAttribute('aria-expanded', 'false'); };
+  q.addEventListener('keydown', (e) => { if (e.key === 'Escape') close(); });
+  const combo = h('div', { class: 'combo' }, form, results);
+  document.addEventListener('pointerdown', (e) => { if (combo.isConnected && !combo.contains(e.target)) close(); });
+  return h('div', { class: 'stack' }, combo, err);
 }

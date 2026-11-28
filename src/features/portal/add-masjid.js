@@ -4,6 +4,11 @@ import { h, icon, toast } from '../../core/dom.js';
 import { cleanText } from '../../core/validate.js';
 import { currentPosition } from '../../core/geo.js';
 import { areaSearch } from '../location/view.js';
+import { addressAt } from '../location/places.js';
+import { coordsFromMapsLink, isShortMapsLink, resolveShortLink, googleMapsAt } from './gmaps-link.js';
+
+/** Photon says "National Capital Territory of Delhi"; the form's list says "Delhi". */
+export const matchState = (s) => STATES.find((x) => x.toLowerCase() === String(s || '').toLowerCase()) || STATES.find((x) => String(s || '').toLowerCase().includes(x.toLowerCase())) || '';
 
 export const STATES = ['Andaman and Nicobar Islands', 'Andhra Pradesh', 'Arunachal Pradesh', 'Assam', 'Bihar', 'Chandigarh', 'Chhattisgarh',
   'Dadra and Nagar Haveli and Daman and Diu', 'Delhi', 'Goa', 'Gujarat', 'Haryana', 'Himachal Pradesh', 'Jammu and Kashmir', 'Jharkhand', 'Karnataka',
@@ -49,13 +54,56 @@ export function addMasjidForm(ctx) {
   const coords = h('p', { class: 'muted small num', text: Number.isFinite(f.lat) ? '' : 'Tap the map to place the pin on the masjid.' });
   const mapBox = h('div', { class: 'map', role: 'application', 'aria-label': 'Map: tap or drag the pin onto the masjid' });
 
-  let map = null, marker = null;
-  const placePin = (lat, lng, zoom) => {
+  let map = null, marker = null, lookup = 0, addrTimer = 0, touched = false; // touched: the user moved the pin, so a late GPS fix must not move it back
+  // the address follows the pin: fields the user has not typed in are filled from the map (and refreshed when the pin moves)
+  const auto = new Map();
+  const fill = (el, v) => { if (!el.value || el.value === auto.get(el)) { el.value = v || ''; auto.set(el, el.value); } }; // a stale filled-in value is cleared too
+  const fillAddress = (lat, lng) => {
+    clearTimeout(addrTimer);
+    addrTimer = setTimeout(async () => {
+      const mine = ++lookup;
+      try {
+        const a = await addressAt({ lat, lng });
+        if (mine !== lookup) return;
+        fill(street, a.street); fill(area, a.area); fill(city, a.city); fill(pin, a.postcode); fill(state, matchState(a.state));
+      } catch { /* the user can still type the address */ }
+    }, 400);
+  };
+  const placePin = (lat, lng, zoom, byUser = true) => {
+    if (byUser) touched = true;
     f.lat = Math.round(lat * 1e6) / 1e6; f.lng = Math.round(lng * 1e6) / 1e6;
     coords.textContent = `Pin: ${f.lat.toFixed(5)}, ${f.lng.toFixed(5)}`;
+    gmapsOpen.href = googleMapsAt(f);
     if (marker) marker.setLatLng([f.lat, f.lng]);
     if (map && zoom) map.setView([f.lat, f.lng], zoom);
+    fillAddress(f.lat, f.lng);
   };
+
+  // Google Maps: find the masjid there, drop a pin, Share → copy link, paste it here
+  const gmapsOpen = h('a', { class: 'btn', href: googleMapsAt(start), target: '_blank', rel: 'noopener noreferrer' }, icon('pin'), 'Open Google Maps');
+  const [gLink, gLinkF] = input('am-glink', 'Google Maps link', { type: 'url', inputmode: 'url', maxlength: '2000', placeholder: 'Paste the shared link here' });
+  const gUse = h('button', { class: 'btn', type: 'button', text: 'Use this link' });
+  gUse.addEventListener('click', async () => {
+    err.textContent = '';
+    const text = gLink.value.trim();
+    gUse.disabled = true;
+    try {
+      const p = coordsFromMapsLink(text) || (isShortMapsLink(text) ? await resolveShortLink(text) : null);
+      if (!p) {
+        err.textContent = isShortMapsLink(text) && !globalThis.Capacitor
+          ? 'Open the link, then copy the full address from the browser bar and paste that here.'
+          : 'That link has no pin in it. In Google Maps, long-press the masjid to drop a pin, tap Share, then Copy link.';
+        return;
+      }
+      placePin(p.lat, p.lng, 18);
+      toast('Pin placed from Google Maps.');
+    } catch { err.textContent = 'Could not read that link. Check your connection and try again.'; }
+    finally { gUse.disabled = false; }
+  });
+  const gmapsBox = h('details', { class: 'gmaps' },
+    h('summary', { text: 'Pinpoint it with Google Maps instead' }),
+    h('p', { class: 'muted small', text: 'In Google Maps, long-press on the masjid to drop a pin, tap Share, then Copy link, and paste it below.' }),
+    gmapsOpen, gLinkF, gUse);
   queueMicrotask(async () => {
     try {
       const L = await loadLeaflet();
@@ -65,8 +113,10 @@ export function addMasjidForm(ctx) {
       marker = L.marker([start.lat, start.lng], { draggable: true, keyboard: true, title: 'Masjid location', icon: L.divIcon({ html: pinEl, className: 'map-pin-wrap', iconSize: [28, 40], iconAnchor: [14, 40] }) }).addTo(map);
       marker.on('dragend', () => { const p = marker.getLatLng(); placePin(p.lat, p.lng); });
       map.on('click', (e) => placePin(e.latlng.lat, e.latlng.lng));
-      if (Number.isFinite(f.lat)) placePin(f.lat, f.lng);
+      if (Number.isFinite(f.lat)) placePin(f.lat, f.lng, 0, false);
     } catch { mapBox.replaceChildren(h('p', { class: 'muted small', text: 'The map could not load. Check your connection and open this again.' })); }
+    // start where the user actually is (the saved area is only approximate); quietly keep the saved area if this fails
+    try { const p = await currentPosition(); if (!touched) placePin(p.lat, p.lng, 18, false); } catch { /* keep the saved area */ }
   });
 
   const here = h('button', { class: 'btn', type: 'button' }, icon('pin'), 'Put the pin where I am');
@@ -78,11 +128,7 @@ export function addMasjidForm(ctx) {
   const finder = areaSearch({
     id: 'am-find', placeholder: 'Find the area on the map', near: ctx.state.loc,
     onPick: (r) => {
-      placePin(r.lat, r.lng, 17);
-      if (!area.value) area.value = r.title;
-      if (!city.value && r.city) city.value = r.city;
-      if (!state.value && STATES.includes(r.state)) state.value = r.state;
-      if (!pin.value && /^[1-9]\d{5}$/.test(r.postcode || '')) pin.value = r.postcode;
+      placePin(r.lat, r.lng, 17); // the address fields below follow the pin
     },
   });
 
@@ -90,7 +136,7 @@ export function addMasjidForm(ctx) {
   const form = h('form', { class: 'card add-masjid', novalidate: true, 'aria-labelledby': 'am-h' },
     h('h2', { id: 'am-h', text: 'Add a masjid' }),
     h('p', { class: 'muted small', text: 'For a masjid that is missing from the list. The app owner checks it; once approved it appears for everyone and you can publish its jamaat times.' }),
-    nameF, finder, mapBox, h('p', { class: 'attrib' }, 'Map © OpenStreetMap contributors'), coords, here,
+    nameF, finder, mapBox, h('p', { class: 'attrib' }, 'Map © OpenStreetMap contributors'), coords, here, gmapsBox,
     streetF, areaF, cityF, h('div', { class: 'two' }, stateF, pinF), err, send,
     h('button', { class: 'link', type: 'button', text: 'Cancel', onclick: () => ctx.setPortal({ adding: false }) }));
   form.addEventListener('submit', async (e) => {
