@@ -69,7 +69,9 @@ export function supabaseBackend({ url, anonKey, store }) {
       if (!placesCache.has(k)) placesCache.set(k, fetchJSON(`${base}/functions/v1/places-nearby`, { method: 'POST', timeout: 8000, headers: { apikey: anonKey, authorization: `Bearer ${anonKey}`, 'content-type': 'application/json' }, body: JSON.stringify({ lat, lng }) }).catch(() => null));
       const g = await placesCache.get(k);
       if (!Array.isArray(g) || !g.length) { if (g === null) placesCache.delete(k); return own; }
-      const google = g.filter((r) => isOsmId(r.osm_id)).map((r) => ({ id: r.osm_id, name: r.name, nameAr: '', address: r.address || '', lat: r.lat, lng: r.lng, source: 'google' }));
+      // Google tags some homes and shops as mosques; keep names that say what they are
+      const MASJID = /masji|masje|mosque|jam[ai]|jum[am]a|idgah|eidgah|musall|markaz|dargah|madras|مسجد|मस्जिद/i;
+      const google = g.filter((r) => isOsmId(r.osm_id) && MASJID.test(r.name || '')).map((r) => ({ id: r.osm_id, name: r.name, nameAr: '', address: r.address || '', lat: r.lat, lng: r.lng, source: 'google' }));
       return [...google, ...own.filter((o) => !google.some((x) => distanceKm(x, o) < 0.05))]; // same masjid in both: keep one
     },
 
