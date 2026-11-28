@@ -4,6 +4,8 @@ import { fetchJSON } from '../core/net.js';
 import { CONFIG } from '../config.js';
 
 const BASE = CONFIG.supabaseUrl ? `${CONFIG.supabaseUrl.replace(/\/+$/, '')}/functions/v1/google` : '';
+/** Headers our server function needs (the public app key; the Google key never leaves the server). */
+export const authHeaders = () => ({ apikey: CONFIG.supabaseAnonKey, authorization: `Bearer ${CONFIG.supabaseAnonKey}` });
 const call = (body) => {
   if (!BASE) return Promise.reject(new Error('off'));
   return fetchJSON(BASE, { method: 'POST', timeout: 8000, headers: { apikey: CONFIG.supabaseAnonKey, authorization: `Bearer ${CONFIG.supabaseAnonKey}`, 'content-type': 'application/json' }, body: JSON.stringify(body) });

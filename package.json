@@ -1,6 +1,6 @@
 {
   "name": "qarib",
-  "version": "1.4.0",
+  "version": "1.4.1",
   "private": true,
   "description": "Qarīb: nearest masjids, jamaat times and prayer times. PWA + iOS/Android via Capacitor.",
   "type": "module",

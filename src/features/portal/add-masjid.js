@@ -5,7 +5,7 @@ import { cleanText } from '../../core/validate.js';
 import { currentPosition } from '../../core/geo.js';
 import { areaSearch } from '../location/view.js';
 import { addressAt } from '../location/places.js';
-import { googleTiles } from '../../data/google.js';
+import { googleTiles, authHeaders } from '../../data/google.js';
 import { coordsFromMapsLink, isShortMapsLink, resolveShortLink, googleMapsAt } from './gmaps-link.js';
 
 /** Photon says "National Capital Territory of Delhi"; the form's list says "Delhi". */
@@ -112,7 +112,15 @@ export function addMasjidForm(ctx) {
       map = L.map(mapBox, { zoomControl: false, attributionControl: false }).setView([start.lat, start.lng], ctx.state.loc ? 17 : 5);
       // Google Maps tiles through our server (key stays there); OpenStreetMap if Google is off or capped
       const osm = () => L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19 });
-      let layer = googleTiles ? L.tileLayer(googleTiles, { maxZoom: 20 }) : osm(), fails = 0;
+      // each Google tile is fetched with the app key (the server checks it), then shown from memory
+      const GoogleTiles = L.TileLayer.extend({ createTile(c, done) {
+        const img = document.createElement('img'); img.alt = '';
+        fetch(this.getTileUrl(c), { headers: authHeaders() }).then((r) => { if (!r.ok) throw new Error(String(r.status)); return r.blob(); })
+          .then((b) => { img.onload = () => { URL.revokeObjectURL(img.src); done(null, img); }; img.src = URL.createObjectURL(b); })
+          .catch((e) => done(e, img));
+        return img;
+      } });
+      let layer = googleTiles ? new GoogleTiles(googleTiles, { maxZoom: 20 }) : osm(), fails = 0;
       credit.textContent = googleTiles ? 'Map data © Google' : 'Map © OpenStreetMap contributors';
       layer.on('tileerror', () => { if (++fails === 3 && googleTiles) { map.removeLayer(layer); layer = osm().addTo(map); credit.textContent = 'Map © OpenStreetMap contributors'; } });
       layer.addTo(map);
@@ -136,6 +144,10 @@ export function addMasjidForm(ctx) {
     id: 'am-find', placeholder: 'Find the area on the map', near: ctx.state.loc,
     onPick: (r) => {
       placePin(r.lat, r.lng, 17); // the address fields below follow the pin
+      if (r.placeId) { // a Google place already carries its address: use it instead of a second lookup
+        clearTimeout(addrTimer); lookup++;
+        fill(street, r.street); fill(area, r.area || r.title); fill(city, r.city); fill(pin, r.postcode); fill(state, matchState(r.state));
+      }
     },
   });
 

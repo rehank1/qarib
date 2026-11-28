@@ -1,6 +1,6 @@
 // Offline support: the app shell is cached at install, served cache-first and refreshed in the background.
 // Third-party requests (OpenStreetMap, Supabase) are never cached here: the app keeps its own validated copy.
-const VERSION = 'qarib-v1.4.2'; // bump on every release so phones drop the old cached files
+const VERSION = 'qarib-v1.4.3'; // bump on every release so phones drop the old cached files
 const SHELL = [
   './', './index.html', './manifest.webmanifest', './styles/tokens.css', './styles/app.css', './styles/ios.css', './icons/icon.svg', './icons/icon-192.png',
   './src/app.js', './src/config.js',
