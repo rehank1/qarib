@@ -24,6 +24,7 @@ export function directionsUrl(to, mode = 'walking') {
   const u = new URL('https://www.google.com/maps/dir/');
   u.searchParams.set('api', '1');
   u.searchParams.set('destination', `${to.lat.toFixed(6)},${to.lng.toFixed(6)}`);
+  if (/^g\/[A-Za-z0-9_-]{16,255}$/.test(to.id || "")) u.searchParams.set("destination_place_id", to.id.slice(2)); // the exact Google place
   u.searchParams.set('travelmode', mode === 'driving' ? 'driving' : 'walking');
   return u.href;
 }

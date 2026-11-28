@@ -266,3 +266,15 @@ test('state names from the map match the form list', async () => {
   assert.equal(matchState('National Capital Territory of Delhi'), 'Delhi');
   assert.equal(matchState('Nowhere'), '');
 });
+
+test('Google places: ids accepted, directions open the exact place, source survives sorting', async () => {
+  const { isOsmId } = await import('../src/core/validate.js');
+  const { directionsUrl } = await import('../src/core/geo.js');
+  const { nearestFrom } = await import('../src/features/masjids/overpass.js');
+  assert.ok(isOsmId('g/ChIJN1t_tDeuEmsRUsoyG83frY4'));
+  assert.ok(!isOsmId('g/short') && !isOsmId('g/ChIJ<script>alert(1)</script>xx'));
+  const u = new URL(directionsUrl({ id: 'g/ChIJN1t_tDeuEmsRUsoyG83frY4', lat: 18.5, lng: 73.8 }));
+  assert.equal(u.searchParams.get('destination_place_id'), 'ChIJN1t_tDeuEmsRUsoyG83frY4');
+  const [m] = nearestFrom([{ id: 'g/ChIJN1t_tDeuEmsRUsoyG83frY4', name: 'Masjid', lat: 18.5, lng: 73.8, source: 'google' }], { lat: 18.5, lng: 73.81 });
+  assert.equal(m.source, 'google');
+});

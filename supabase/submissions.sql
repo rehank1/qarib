@@ -5,11 +5,11 @@
 -- ids: OpenStreetMap ("node/123") or added by hand ("qarib/45")
 do $$ begin
   alter table public.masjids drop constraint if exists masjids_osm_id_check;
-  alter table public.masjids add constraint masjids_osm_id_check check (osm_id ~ '^((node|way|relation)/[0-9]{1,12}|qarib/[0-9]{1,9})$');
+  alter table public.masjids add constraint masjids_osm_id_check check (osm_id ~ '^((node|way|relation)/[0-9]{1,12}|qarib/[0-9]{1,9}|g/[A-Za-z0-9_-]{16,255})$');
   alter table public.masjid_admins drop constraint if exists masjid_admins_osm_id_check;
-  alter table public.masjid_admins add constraint masjid_admins_osm_id_check check (osm_id ~ '^((node|way|relation)/[0-9]{1,12}|qarib/[0-9]{1,9})$');
+  alter table public.masjid_admins add constraint masjid_admins_osm_id_check check (osm_id ~ '^((node|way|relation)/[0-9]{1,12}|qarib/[0-9]{1,9}|g/[A-Za-z0-9_-]{16,255})$');
   alter table public.prayer_times drop constraint if exists prayer_times_osm_id_check;
-  alter table public.prayer_times add constraint prayer_times_osm_id_check check (osm_id ~ '^((node|way|relation)/[0-9]{1,12}|qarib/[0-9]{1,9})$');
+  alter table public.prayer_times add constraint prayer_times_osm_id_check check (osm_id ~ '^((node|way|relation)/[0-9]{1,12}|qarib/[0-9]{1,9}|g/[A-Za-z0-9_-]{16,255})$');
 end $$;
 
 create table if not exists public.masjid_submissions (
