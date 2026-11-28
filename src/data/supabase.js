@@ -2,6 +2,7 @@
 // The database decides every permission (row-level security + the functions in supabase/schema.sql).
 import { fetchJSON, NetError } from '../core/net.js';
 import { isOsmId, isTime } from '../core/validate.js';
+import { distanceKm } from '../core/geo.js';
 
 const hhmm = (t) => (typeof t === 'string' ? t.slice(0, 5) : '');
 const friendly = (e) => {
@@ -14,6 +15,7 @@ const friendly = (e) => {
 
 export function supabaseBackend({ url, anonKey, store }) {
   const base = url.replace(/\/+$/, '');
+  const placesCache = new Map();
   if (!/^https:\/\/[a-z0-9]+\.supabase\.co$/.test(base)) throw new Error('supabaseUrl must be https://<project>.supabase.co');
   const s0 = store.get('session');
   let session = s0 && typeof s0.access_token === 'string' && typeof s0.refresh_token === 'string' && typeof s0.user?.email === 'string' ? s0 : null;
@@ -57,9 +59,18 @@ export function supabaseBackend({ url, anonKey, store }) {
     user: () => session?.user || null,
 
     /** Nearest masjids from the India directory in the database (filled from OpenStreetMap by a scheduled job). */
+    // Google Places only fills gaps: when the free directory has fewer than 3 masjids within 3 km. One Google call per
+    // area per app session, through our server function (key server-side, hard daily cap inside Google's free tier).
     async masjids({ lat, lng }) {
       const rows = await rpc('nearest_masjids', { p_lat: lat, p_lng: lng, p_limit: 25 });
-      return (Array.isArray(rows) ? rows : []).map((r) => ({ id: r.osm_id, name: r.name, nameAr: r.name_ar || '', address: r.address || '', lat: r.lat, lng: r.lng }));
+      const own = (Array.isArray(rows) ? rows : []).map((r) => ({ id: r.osm_id, name: r.name, nameAr: r.name_ar || '', address: r.address || '', lat: r.lat, lng: r.lng }));
+      if (own.filter((r) => distanceKm({ lat, lng }, r) <= 3).length >= 3) return own;
+      const k = `${lat.toFixed(2)},${lng.toFixed(2)}`;
+      if (!placesCache.has(k)) placesCache.set(k, fetchJSON(`${base}/functions/v1/places-nearby`, { method: 'POST', timeout: 8000, headers: { apikey: anonKey, authorization: `Bearer ${anonKey}`, 'content-type': 'application/json' }, body: JSON.stringify({ lat, lng }) }).catch(() => null));
+      const g = await placesCache.get(k);
+      if (!Array.isArray(g) || !g.length) { if (g === null) placesCache.delete(k); return own; }
+      const google = g.filter((r) => isOsmId(r.osm_id)).map((r) => ({ id: r.osm_id, name: r.name, nameAr: '', address: r.address || '', lat: r.lat, lng: r.lng, source: 'google' }));
+      return [...google, ...own.filter((o) => !google.some((x) => distanceKm(x, o) < 0.05))]; // same masjid in both: keep one
     },
 
     /** Published jamaat times → { [osm_id]: { fajr, …, updatedAt } } (anyone may read). */
