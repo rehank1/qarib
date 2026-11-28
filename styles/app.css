@@ -24,7 +24,7 @@ p{margin:0}
 /* top bar */
 .topbar{max-width:640px;margin:0 auto;display:flex;align-items:center;justify-content:space-between;padding-block:var(--s3)}
 .brand{display:flex;align-items:center;gap:var(--s2)}
-.logo{width:30px;height:30px;color:var(--gold)}
+.logo{width:28px;height:38px;color:var(--gold)}
 .brand-name{font-weight:700;font-size:var(--step-1);letter-spacing:.01em}
 .brand-ar{color:var(--muted);font-size:var(--step-1)}
 .icon-btn{inline-size:var(--tap);block-size:var(--tap);display:grid;place-items:center;border-radius:var(--pill);border:1px solid var(--line);background:var(--surface);color:var(--text);cursor:pointer}
