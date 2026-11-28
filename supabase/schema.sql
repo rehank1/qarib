@@ -56,6 +56,7 @@ begin
   if (select count(*) from public.masjid_admins where user_id = auth.uid() and status = 'pending') >= 5 then
     raise exception 'Too many pending requests. Wait for approval first.' using errcode = 'P0001';
   end if;
+  if not private.under_limit('rq:' || auth.uid(), 20, interval '1 day') then raise exception 'Too many requests today. Try again tomorrow.' using errcode = 'P0001'; end if;
   select status into v_existing from public.masjid_admins where user_id = auth.uid() and osm_id = p_osm;
   if v_existing in ('pending', 'approved') then raise exception 'You already asked for this masjid.' using errcode = '23505'; end if;
   insert into public.masjid_admins (user_id, osm_id, masjid_name, status) values (auth.uid(), p_osm, v_name, v_status)
@@ -127,7 +128,10 @@ create table if not exists private.actives (day date not null, id text not null,
 create table if not exists private.hits (key text primary key, count int not null, reset_at timestamptz not null);
 
 create or replace function private.client_ip() returns text language sql stable as $$
-  select coalesce(nullif(trim(split_part(coalesce(current_setting('request.headers', true)::json ->> 'x-forwarded-for', ''), ',', 1)), ''), 'unknown')
+  -- cf-connecting-ip is set by Cloudflare in front of Supabase and overwrites anything the caller sends; X-Forwarded-For's
+  -- first entry is caller-controlled, so it is only the fallback (the global caps below still bound abuse then).
+  select coalesce(nullif(trim(current_setting('request.headers', true)::json ->> 'cf-connecting-ip'), ''),
+                  nullif(trim(split_part(coalesce(current_setting('request.headers', true)::json ->> 'x-forwarded-for', ''), ',', 1)), ''), 'unknown')
 $$;
 create or replace function private.under_limit(p_key text, p_max int, p_window interval) returns boolean language plpgsql security definer set search_path = private, pg_temp as $$
 declare n int;
@@ -144,7 +148,7 @@ create or replace function public.log_events(p_install uuid, p_events jsonb) ret
 declare e jsonb; d date := (now() at time zone 'Asia/Kolkata')::date; v_key text;
 begin
   if p_install is null or jsonb_typeof(p_events) is distinct from 'array' then return; end if;
-  if not private.under_limit('ev:' || private.client_ip(), 60, interval '1 hour') then return; end if;
+  if not private.under_limit('ev:' || private.client_ip(), 60, interval '1 hour') or not private.under_limit('ev:all', 30000, interval '1 hour') then return; end if;
   insert into private.actives (day, id)
     values (d, left(encode(extensions.digest(d::text || '|' || p_install::text || '|' || (select pepper from private.settings), 'sha256'), 'hex'), 22))
     on conflict do nothing;  -- a daily-rotating hash: the install id itself is never stored

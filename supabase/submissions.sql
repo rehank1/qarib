@@ -43,6 +43,7 @@ begin
   if (select count(*) from public.masjid_submissions where user_id = auth.uid() and status = 'pending') >= 3 then
     raise exception 'You have 3 masjids waiting for approval. Please wait for those first.' using errcode = 'P0001';
   end if;
+  if not private.under_limit('sm:' || auth.uid(), 10, interval '1 day') then raise exception 'Too many masjids added today. Try again tomorrow.' using errcode = 'P0001'; end if;
   if p_lat is null or p_lng is null or p_lat not between 6 and 37.5 or p_lng not between 68 and 97.5 then
     raise exception 'Place the pin on the masjid (inside India).' using errcode = '22023';
   end if;

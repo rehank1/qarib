@@ -138,3 +138,10 @@ test('add a masjid: signed-in only, validated, owner approves, it joins the dire
   for (let i = 0; i < 3; i++) await add(OTHER, { name: 'M' + i });
   await fails(add(OTHER, { name: 'M4' }), /3 masjids waiting/);
 });
+
+test('rate limits key on the Cloudflare client IP, so a forged X-Forwarded-For cannot dodge them', async () => {
+  await db.exec(`reset role; select set_config('request.headers', '{"cf-connecting-ip":"203.0.113.7","x-forwarded-for":"1.2.3.4"}', false)`);
+  assert.equal((await db.query(`select private.client_ip() as ip`)).rows[0].ip, '203.0.113.7');
+  await db.exec(`select set_config('request.headers', '{"x-forwarded-for":"1.2.3.4, 10.0.0.1"}', false)`);
+  assert.equal((await db.query(`select private.client_ip() as ip`)).rows[0].ip, '1.2.3.4', 'falls back when Cloudflare is absent');
+});

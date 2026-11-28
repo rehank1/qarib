@@ -108,7 +108,7 @@ language plpgsql security definer set search_path = public, private, extensions,
 declare p extensions.geography; nearest float8;
 begin
   if p_lat is null or p_lng is null or p_lat not between -90 and 90 or p_lng not between -180 and 180 then raise exception 'Bad location.' using errcode = '22023'; end if;
-  if not private.under_limit('mq:' || private.client_ip(), 300, interval '1 hour') then raise exception 'Too many requests. Try again later.' using errcode = 'P0001'; end if;
+  if not private.under_limit('mq:' || private.client_ip(), 300, interval '1 hour') or not private.under_limit('mq:all', 100000, interval '1 hour') then raise exception 'Too many requests. Try again later.' using errcode = 'P0001'; end if;
   p := extensions.st_setsrid(extensions.st_makepoint(p_lng, p_lat), 4326)::extensions.geography;
   return query
     select m.osm_id, m.name, m.name_ar, m.address, extensions.st_y(m.location::extensions.geometry), extensions.st_x(m.location::extensions.geometry),
