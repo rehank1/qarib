@@ -57,3 +57,5 @@ Run against the live app in Chromium with the production security headers, plus 
 - The owner's approval step is a human check. Call the masjid before approving.
 
 Report a vulnerability privately to the project owner; please don't open a public issue.
+
+Latest audit: [docs/SECURITY-AUDIT-2026-11.md](docs/SECURITY-AUDIT-2026-11.md).
